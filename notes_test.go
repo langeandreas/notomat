@@ -345,3 +345,37 @@ func TestEmbeddedAssetsWorkOutsideProjectDirectory(t *testing.T) {
 		t.Fatalf("load next bundled image outside project: %v", err)
 	}
 }
+
+func TestNoteImageScaleCapsAtHalfMaximumWindow(t *testing.T) {
+	small := image.Rect(60, 90, 740, 330)
+	if got := noteImageScale(small, 114, 182, 1920, 1080); got != 220.0/182 {
+		t.Fatalf("small window scale = %v, want panel fit", got)
+	}
+	maximized := image.Rect(60, 90, 1860, 990)
+	got := noteImageScale(maximized, 114, 182, 1920, 1080)
+	if want := 540.0 / 182; got != want {
+		t.Fatalf("maximized scale = %v, want %v", got, want)
+	}
+	if h := 182 * got; h > 1080*maxImageFraction+1e-9 {
+		t.Fatalf("image height %v exceeds half of maximum window", h)
+	}
+	if got := noteImageScale(maximized, 114, 182, 0, 0); got != 880.0/182 {
+		t.Fatalf("unknown monitor scale = %v, want panel fit", got)
+	}
+}
+
+func TestLayoutTracksWindowSize(t *testing.T) {
+	g := newGame()
+	if w, h := g.Layout(1920, 1080); w != 1920 || h != 1080 {
+		t.Fatalf("layout = %dx%d", w, h)
+	}
+	if b := g.sampleButton(); b.Max.X != 1860 || b.Max.Y != 1066 {
+		t.Fatalf("sample button not anchored to window: %v", b)
+	}
+	if b := g.difficultyButton(0); b.Min != image.Pt(800, 440) {
+		t.Fatalf("difficulty menu not centered: %v", b)
+	}
+	if w, h := g.Layout(400, 200); w != windowWidth || h != windowHeight {
+		t.Fatalf("layout below minimum = %dx%d", w, h)
+	}
+}

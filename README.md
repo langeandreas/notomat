@@ -50,6 +50,8 @@ image is excluded from the random selection, so notes never repeat consecutively
 The chosen difficulty remains active for each sample.
 Holding Space samples only once per press.
 Click **Back** to return to difficulty selection and choose a different range.
+The window can be resized or maximized (minimum 800x420). Notes grow with the
+window but are capped at about 50% of the maximum window (monitor) size.
 Close the window or press Escape to exit.
 
 

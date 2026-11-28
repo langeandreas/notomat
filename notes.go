@@ -29,7 +29,7 @@ var difficulties = []difficulty{
 	{name: "Medium", rangeLabel: "C3-C5", minPitch: 3 * 7, maxPitch: 5 * 7},
 	{name: "Hard", rangeLabel: "F2-G5", minPitch: 2*7 + 3, maxPitch: 5*7 + 4},
 	{name: "Ultra", rangeLabel: "C2-C6", minPitch: 2 * 7, maxPitch: 6 * 7},
-	{name: "Extreme", rangeLabel: "All notes", allNotes: true},
+	{name: "Extreme", rangeLabel: "A1-E6", allNotes: true},
 }
 
 func parsePitch(value string) (int, error) {
