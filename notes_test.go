@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -32,7 +33,7 @@ func TestLoadRandomNoteNestedImage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	img, name, err := loadRandomNote(os.DirFS(root), ".", difficulties[4], "")
+	img, name, err := loadRandomImage(os.DirFS(root), ".", difficulties[4], "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +43,7 @@ func TestLoadRandomNoteNestedImage(t *testing.T) {
 	if img.Bounds().Dx() != 114 || img.Bounds().Dy() != 182 {
 		t.Fatalf("unexpected image dimensions: %v", img.Bounds())
 	}
-	if _, _, err := loadRandomNote(os.DirFS(root), ".", difficulties[4], name); err == nil || !strings.Contains(err.Error(), "no alternative note PNG images") {
+	if _, _, err := loadRandomImage(os.DirFS(root), ".", difficulties[4], name); err == nil || !strings.Contains(err.Error(), "no alternative note PNG images") {
 		t.Fatalf("error = %v, want no alternative notes", err)
 	}
 }
@@ -56,7 +57,7 @@ func TestLoadRandomNoteErrors(t *testing.T) {
 		{name: "missing directory", want: "scan note images"},
 		{name: "empty directory", want: "no note PNG images"},
 		{name: "overview only", file: "overview.png", want: "no note PNG images"},
-		{name: "invalid note", file: "bass_G3.png", want: "decode note image"},
+		{name: "invalid note", file: "bass_G3.png", want: "decode image"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -68,7 +69,7 @@ func TestLoadRandomNoteErrors(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			img, name, err := loadRandomNote(os.DirFS(root), ".", difficulties[4], "")
+			img, name, err := loadRandomImage(os.DirFS(root), ".", difficulties[4], "")
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("error = %v, want %q", err, tc.want)
 			}
@@ -117,7 +118,7 @@ func TestDifficultyDatasetRanges(t *testing.T) {
 		{count: 33, min: 21, max: 76},
 	} {
 		t.Run(difficulties[i].name, func(t *testing.T) {
-			paths, err := notePaths(noteAssets, "violin_and_bass_notes", difficulties[i])
+			paths, err := notePaths(imageAssets, "violin_and_bass_notes", difficulties[i])
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -148,7 +149,7 @@ func TestDifficultyWithNoMatchingImages(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "bass_A1.png"), []byte("not decoded"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := loadRandomNote(os.DirFS(root), ".", difficulties[0], ""); err == nil || !strings.Contains(err.Error(), "no note PNG images") {
+	if _, _, err := loadRandomImage(os.DirFS(root), ".", difficulties[0], ""); err == nil || !strings.Contains(err.Error(), "no note PNG images") {
 		t.Fatalf("error = %v, want no matching notes", err)
 	}
 }
@@ -157,26 +158,26 @@ func TestGameRetainsSelectedDifficulty(t *testing.T) {
 	for _, level := range difficulties {
 		t.Run(level.name, func(t *testing.T) {
 			g := newGame()
-			if g.difficulty != nil || g.note.image != nil {
+			if g.difficulty != nil || g.current.image != nil {
 				t.Fatal("game should start on the difficulty screen")
 			}
-			if err := g.sampleNote(level); err != nil {
+			if err := g.sampleImage(level); err != nil {
 				t.Fatal(err)
 			}
-			defer func() { g.note.image.Deallocate() }()
+			defer func() { g.current.image.Deallocate() }()
 			for i := 0; i < 25; i++ {
-				previous := g.note.name
-				if err := g.sampleNote(*g.difficulty); err != nil {
+				previous := g.current.name
+				if err := g.sampleImage(*g.difficulty); err != nil {
 					t.Fatal(err)
 				}
-				if g.note.name == previous {
+				if g.current.name == previous {
 					t.Fatalf("repeated note %q", previous)
 				}
 			}
 			if *g.difficulty != level {
 				t.Fatal("resampling changed the selected difficulty")
 			}
-			paths, err := notePaths(noteAssets, "violin_and_bass_notes", level)
+			paths, err := notePaths(imageAssets, "violin_and_bass_notes", level)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -185,11 +186,11 @@ func TestGameRetainsSelectedDifficulty(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if g.note.name == name {
+				if g.current.name == name {
 					return
 				}
 			}
-			t.Fatalf("displayed image %q is not eligible for %s", g.note.name, level.name)
+			t.Fatalf("displayed image %q is not eligible for %s", g.current.name, level.name)
 		})
 	}
 }
@@ -211,7 +212,7 @@ func TestLoadRandomNoteExcludesPrevious(t *testing.T) {
 		}
 	}
 	for i, previous := range names {
-		_, name, err := loadRandomNote(os.DirFS(root), ".", difficulties[1], previous)
+		_, name, err := loadRandomImage(os.DirFS(root), ".", difficulties[1], previous)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -219,30 +220,30 @@ func TestLoadRandomNoteExcludesPrevious(t *testing.T) {
 			t.Fatalf("after %q got %q, want %q", previous, name, want)
 		}
 	}
-	if _, _, err := loadRandomNote(os.DirFS(root), ".", difficulties[1], "bass_E3.png"); err != nil {
+	if _, _, err := loadRandomImage(os.DirFS(root), ".", difficulties[1], "bass_E3.png"); err != nil {
 		t.Fatalf("unavailable previous note should not prevent sampling: %v", err)
 	}
 }
 
 func TestGameBackToDifficultySelection(t *testing.T) {
 	g := newGame()
-	if err := g.sampleNote(difficulties[0]); err != nil {
+	if err := g.sampleImage(difficulties[0]); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { g.showDifficultySelection() }()
-	previous := g.note.name
+	previous := g.current.name
 
 	g.showDifficultySelection()
-	if g.difficulty != nil || g.note.image != nil {
+	if g.difficulty != nil || g.current.image != nil {
 		t.Fatal("Back should return to difficulty selection and release the image")
 	}
-	if err := g.sampleNote(difficulties[1]); err != nil {
+	if err := g.sampleImage(difficulties[1]); err != nil {
 		t.Fatal(err)
 	}
-	if g.difficulty == nil || *g.difficulty != difficulties[1] || g.note.image == nil {
+	if g.difficulty == nil || *g.difficulty != difficulties[1] || g.current.image == nil {
 		t.Fatal("selecting a new difficulty should resume displaying notes")
 	}
-	if g.note.name == previous {
+	if g.current.name == previous {
 		t.Fatal("changing difficulty should not repeat the last displayed note")
 	}
 }
@@ -251,9 +252,9 @@ func TestFiniteSessionShowsEveryNoteOnce(t *testing.T) {
 	for _, level := range difficulties {
 		t.Run(level.name, func(t *testing.T) {
 			g := newGame()
-			g.endless = false
+			g.endless[notesTab] = false
 			defer g.showDifficultySelection()
-			paths, err := notePaths(noteAssets, "violin_and_bass_notes", level)
+			paths, err := notePaths(imageAssets, "violin_and_bass_notes", level)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -270,41 +271,41 @@ func TestFiniteSessionShowsEveryNoteOnce(t *testing.T) {
 			}
 			seen := make(map[string]bool)
 			for i := 0; i < len(paths); i++ {
-				if g.completed || g.note.image == nil {
+				if g.completed || g.current.image == nil {
 					t.Fatalf("session completed before note %d was viewed", i+1)
 				}
-				if !expected[g.note.name] || seen[g.note.name] {
-					t.Fatalf("unexpected or repeated note %q", g.note.name)
+				if !expected[g.current.name] || seen[g.current.name] {
+					t.Fatalf("unexpected or repeated note %q", g.current.name)
 				}
-				seen[g.note.name] = true
+				seen[g.current.name] = true
 				if len(g.remaining) != len(paths)-i-1 {
 					t.Fatal("remaining collection did not advance exactly once")
 				}
 				if i < len(paths)-1 {
-					if err := g.sampleNote(level); err != nil {
+					if err := g.sampleImage(level); err != nil {
 						t.Fatal(err)
 					}
 				}
 			}
-			last := g.note.name
-			if err := g.sampleNote(level); err != nil {
+			last := g.current.name
+			if err := g.sampleImage(level); err != nil {
 				t.Fatal(err)
 			}
-			if !g.completed || g.note.image != nil || g.difficulty == nil {
+			if !g.completed || g.current.image != nil || g.difficulty == nil {
 				t.Fatal("advancing past the final note should show completion")
 			}
 
 			g.showDifficultySelection()
-			if g.completed || g.remaining != nil || g.difficulty != nil || g.endless {
+			if g.completed || g.remaining != nil || g.difficulty != nil || g.endless[notesTab] {
 				t.Fatal("Back should reset the session but preserve finite mode")
 			}
 			if err := g.startSession(level); err != nil {
 				t.Fatal(err)
 			}
-			if g.completed || len(g.remaining) != len(paths)-1 || g.note.image == nil {
+			if g.completed || len(g.remaining) != len(paths)-1 || g.current.image == nil {
 				t.Fatal("new session did not reset the collection")
 			}
-			if g.note.name == last {
+			if g.current.name == last {
 				t.Fatal("new session repeated the last displayed note")
 			}
 		})
@@ -313,18 +314,18 @@ func TestFiniteSessionShowsEveryNoteOnce(t *testing.T) {
 
 func TestFiniteSessionLoadFailureDoesNotConsumeNote(t *testing.T) {
 	g := newGame()
-	g.endless = false
+	g.endless[notesTab] = false
 	if err := g.startSession(difficulties[0]); err != nil {
 		t.Fatal(err)
 	}
 	defer g.showDifficultySelection()
-	previous := g.note
+	previous := g.current
 	missing := filepath.Join(t.TempDir(), "missing.png")
 	g.remaining = []string{missing}
-	if err := g.sampleNote(difficulties[0]); err == nil {
+	if err := g.sampleImage(difficulties[0]); err == nil {
 		t.Fatal("expected image-loading error")
 	}
-	if g.note != previous || g.completed || len(g.remaining) != 1 || g.remaining[0] != missing {
+	if g.current != previous || g.completed || len(g.remaining) != 1 || g.remaining[0] != missing {
 		t.Fatal("failed load changed the displayed note or consumed the pending note")
 	}
 }
@@ -337,11 +338,11 @@ func TestEmbeddedAssetsWorkOutsideProjectDirectory(t *testing.T) {
 		t.Fatalf("load bundled image outside project: %v", err)
 	}
 	g.showDifficultySelection()
-	g.endless = false
+	g.endless[notesTab] = false
 	if err := g.startSession(difficulties[1]); err != nil {
 		t.Fatalf("start finite session outside project: %v", err)
 	}
-	if err := g.sampleNote(difficulties[1]); err != nil {
+	if err := g.sampleImage(difficulties[1]); err != nil {
 		t.Fatalf("load next bundled image outside project: %v", err)
 	}
 }
@@ -377,5 +378,90 @@ func TestLayoutTracksWindowSize(t *testing.T) {
 	}
 	if w, h := g.Layout(400, 200); w != windowWidth || h != windowHeight {
 		t.Fatalf("layout below minimum = %dx%d", w, h)
+	}
+}
+
+func TestRhythmDifficultiesCountEmbeddedImages(t *testing.T) {
+	want := map[string]int{"Easy": 18, "Medium": 15, "Hard": 14}
+	if len(rhythmDifficulties) != len(want) {
+		t.Fatalf("got %d rhythm difficulties, want %d", len(rhythmDifficulties), len(want))
+	}
+	for _, level := range rhythmDifficulties {
+		paths, err := rhythmPaths(imageAssets, rhythmRoot, level)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(paths) != want[level.name] {
+			t.Fatalf("%s: got %d rhythms, want %d", level.name, len(paths), want[level.name])
+		}
+		if label := fmt.Sprintf("%s - %d rhythms", level.name, want[level.name]); level.label() != label {
+			t.Fatalf("label = %q, want %q", level.label(), label)
+		}
+	}
+}
+
+func TestRhythmSessionsUseOnlySelectedDifficulty(t *testing.T) {
+	for _, level := range rhythmDifficulties {
+		t.Run(level.name, func(t *testing.T) {
+			g := newGame()
+			g.tab = rhythmsTab
+			defer g.showDifficultySelection()
+			prefix := level.name + string(filepath.Separator)
+			if err := g.startSession(level); err != nil {
+				t.Fatal(err)
+			}
+			for i := 0; i < 30; i++ {
+				previous := g.current.name
+				if err := g.sampleImage(level); err != nil {
+					t.Fatal(err)
+				}
+				if !strings.HasPrefix(g.current.name, prefix) || g.current.name == previous {
+					t.Fatalf("endless rhythm %q repeated or outside %s", g.current.name, level.name)
+				}
+			}
+
+			g.showDifficultySelection()
+			g.endless[rhythmsTab] = false
+			if err := g.startSession(level); err != nil {
+				t.Fatal(err)
+			}
+			seen := make(map[string]bool)
+			for !g.completed {
+				if seen[g.current.name] || !strings.HasPrefix(g.current.name, prefix) {
+					t.Fatalf("finite rhythm %q repeated or outside %s", g.current.name, level.name)
+				}
+				seen[g.current.name] = true
+				if err := g.sampleImage(level); err != nil {
+					t.Fatal(err)
+				}
+			}
+			paths, _ := rhythmPaths(imageAssets, rhythmRoot, level)
+			if len(seen) != len(paths) || g.difficulty.kind() != "rhythm" {
+				t.Fatalf("saw %d rhythms, want %d", len(seen), len(paths))
+			}
+		})
+	}
+}
+
+func TestTabsKeepSeparateEndlessModeAndBackReturnsToOrigin(t *testing.T) {
+	g := newGame()
+	g.tab = rhythmsTab
+	g.endless[rhythmsTab] = false
+	if !g.endless[notesTab] {
+		t.Fatal("toggling rhythms changed the notes Endless Mode")
+	}
+	if len(g.levels()) != len(rhythmDifficulties) {
+		t.Fatal("rhythms tab should list rhythm difficulties")
+	}
+	if err := g.startSession(rhythmDifficulties[0]); err != nil {
+		t.Fatal(err)
+	}
+	g.tab = notesTab
+	g.showDifficultySelection()
+	if g.tab != rhythmsTab {
+		t.Fatal("Back should return to the tab the session started from")
+	}
+	if g.endless[rhythmsTab] || !g.endless[notesTab] {
+		t.Fatal("Back changed the per-tab Endless Mode settings")
 	}
 }
