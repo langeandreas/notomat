@@ -38,7 +38,8 @@ The app starts with difficulty buttons. Click one to begin displaying notes:
 Pitches follow C, D, E, F, G, A, B; the octave changes after B (B4 then C5).
 Both clef collections are sampled within the selected range.
 
-**Endless Mode** is checked by default on the difficulty screen. Leave it
+**Endless Mode** is checked by default on the difficulty screen, with a
+separate setting for the Notes and Rhythms tabs. Leave it
 checked to keep sampling indefinitely. Uncheck it to display every note in
 the chosen range exactly once, in a shuffled order. After viewing the last
 note, click **New image** or press **Space** once more to see **good job** and
@@ -54,12 +55,20 @@ The window can be resized or maximized (minimum 800x420). Notes grow with the
 window but are capped at about 50% of the maximum window (monitor) size.
 Close the window or press Escape to exit.
 
+## Rhythms
+
+Use the **Notes | Rhythms** tabs on the start screen to switch between note
+and rhythm practice. The Rhythms tab offers **Easy**, **Medium**, and **Hard**,
+showing every PNG from `rhythms\<Difficulty>\` (each button lists its count).
+Sampling, Endless Mode, completion, and **Back** work the same as for notes;
+**Back** returns to the tab the session was started from.
+
 
 
 ## Structure
 
 - `main.go`: window setup, layout, and application loop.
-- `notes.go`: embedded assets, difficulty filtering, and note loading.
+- `notes.go`: embedded note/rhythm assets, difficulty filtering, and image loading.
 - `text.go`: normal UI text rendering with a bundled font.
 - `scripts\build-release.ps1`: Windows packaging and dependency licenses.
 - `.github\workflows\build.yml`: CI and tag-triggered releases.
