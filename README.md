@@ -72,3 +72,18 @@ Sampling, Endless Mode, completion, and **Back** work the same as for notes;
 - `text.go`: normal UI text rendering with a bundled font.
 - `scripts\build-release.ps1`: Windows packaging and dependency licenses.
 - `.github\workflows\build.yml`: CI and tag-triggered releases.
+
+## Web version (GitHub Pages)
+
+The same Go code compiles to WebAssembly. To build and serve locally:
+
+```powershell
+$env:GOOS="js"; $env:GOARCH="wasm"; go build -o web/notomat.wasm .
+Remove-Item Env:GOOS, Env:GOARCH
+Copy-Item "$(go env GOROOT)/lib/wasm/wasm_exec.js" web/
+cd web; python -m http.server 8080   # open http://localhost:8080
+```
+
+`.github/workflows/pages.yml` does this on every push to `main` and deploys
+`web/` to GitHub Pages. One-time setup: repository **Settings → Pages → Source:
+GitHub Actions**.

@@ -1,3 +1,5 @@
 /notomat.exe
 /notomat
 /dist/
+/web/notomat.wasm
+/web/wasm_exec.js
